@@ -1,0 +1,8 @@
+/build*/
+/core/target/
+/result*
+/vm/result*
+/vm/*.qcow2
+/vm/id_ed25519*
+/vm/qmp.sock
+/test-result*
