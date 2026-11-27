@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Category": "Window Management",
+        "Description": "Nested docking with a zoomable camera (private build)",
+        "EnabledByDefault": false,
+        "License": "LicenseRef-Danfessler-NonCommercial-1.0",
+        "Name": "Fractal"
+    },
+    "X-KDE-ConfigModule": "kwin_fractal_config",
+    "X-KDE-Ordering": 50
+}
