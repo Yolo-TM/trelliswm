@@ -1,0 +1,67 @@
+# Build and test kwin-fractal on every push (no flakes: plain nix-build against a channel).
+#
+# The plugin must be built against exactly the KWin it runs in, so this uses the same channel as
+# the target system (nixos-26.05). To reuse these builds on the laptop instead of building there,
+# set up a binary cache (see the "Binary cache" note in README.md): with the repository variable
+# CACHIX_CACHE and the secret CACHIX_AUTH_TOKEN set, every build is pushed to that Cachix cache.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *" # daily: rebuild against the newest channel, like the laptop after an update
+
+env:
+  CHANNEL: nixos-26.05
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Allow KVM (for the NixOS VM test)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          nix_path: nixpkgs=channel:${{ env.CHANNEL }}
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+
+      - uses: cachix/cachix-action@v15
+        if: ${{ vars.CACHIX_CACHE != '' }}
+        with:
+          name: ${{ vars.CACHIX_CACHE }}
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: Which nixpkgs
+        run: nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
+
+      - name: Rust tests and lints
+        run: nix-shell --run 'cd core && cargo test --release && cargo clippy --release -- -D warnings'
+
+      - name: Build the plugin
+        run: |
+          nix-build -E 'with import <nixpkgs> { config.allowUnfree = true; }; callPackage ./nix/package.nix { }' -o result
+          ls -R result/lib/qt-6/plugins/kwin
+
+      - name: NixOS module evaluates
+        run: |
+          nix-instantiate --eval --strict -E 'let s = import <nixpkgs/nixos> { configuration = {
+            imports = [ ./nix/module.nix ];
+            programs.kwin-fractal = { enable = true; enableByDefault = true; };
+            nixpkgs.config.allowUnfree = true;
+            boot.loader.grub.enable = false;
+            fileSystems."/" = { device = "none"; fsType = "tmpfs"; };
+            system.stateVersion = "26.05";
+          }; }; in s.config.environment.etc."xdg/kwinrc".text'
+
+      - name: End-to-end test in a NixOS VM (two outputs, persistence, float-all)
+        run: nix-build vm/test.nix -o test-result
