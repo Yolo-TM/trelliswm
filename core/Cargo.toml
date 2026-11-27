@@ -1,0 +1,21 @@
+[package]
+name = "fractal-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license-file = "../LICENSES/LicenseRef-Danfessler-NonCommercial-1.0.md"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+cxx = "1"
+indexmap = { version = "2.14.2", features = ["serde"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+[build-dependencies]
+cxx-build = "1"
+
+[dev-dependencies]
+proptest = "1.12.0"
