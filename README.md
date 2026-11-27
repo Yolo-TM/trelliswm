@@ -114,26 +114,10 @@ step. The test VM composites in software, so it also covers the no-OpenGL path.
 
 ## CI (GitHub Actions)
 
-`.github/workflows/ci.yml` runs on every push, daily, and on demand, without flakes: Nix with
+`.github/workflows/ci.yml` runs on every push, without flakes: the official Nix installer with
 `NIX_PATH=nixpkgs=channel:nixos-26.05` (the same channel as the laptop), then the Rust tests and
 clippy, the plugin build, an evaluation of the NixOS module, and the end-to-end VM test
 (`vm/test.nix`, with KVM). The `third_party/trellis` submodule isn't needed for any of it.
 
-### Binary cache (optional: build in CI instead of on the laptop)
-
-Nix only downloads a build instead of building it when the result would be identical, which here
-means the same source and the **same nixpkgs revision** as the laptop's channel. CI rebuilds
-against the newest `nixos-26.05` daily, so after `sudo nix-channel --update` the laptop's revision
-normally matches CI's latest build. To use those builds:
-
-1. Create a cache on [cachix.org](https://cachix.org), add its name as the repository variable
-   `CACHIX_CACHE` and a write token as the secret `CACHIX_AUTH_TOKEN`. CI then pushes every build.
-2. On the laptop, add the cache to the NixOS config:
-   ```nix
-   nix.settings.substituters = [ "https://<name>.cachix.org" ];
-   nix.settings.trusted-public-keys = [ "<name>.cachix.org-1:<key from the cache's page>" ];
-   ```
-
-Cachix's free caches are **public**, which would publish the built plugin; a private cache is a
-paid plan (it then also needs a read token on the laptop). Without a cache, the laptop builds the
-plugin itself, which takes a few minutes.
+CI only checks. Systems that install the plugin build it themselves during `nixos-rebuild`
+(through `nix/module.nix`), against their own KWin, which the plugin must match exactly.

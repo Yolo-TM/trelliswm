@@ -22,11 +22,26 @@ Then `sudo nixos-rebuild switch`. (`nixpkgs.config.allowUnfree = true` is alread
 The plugin is built from the same nixpkgs as the system's KWin, which it must match exactly. A
 later `nixos-rebuild` after a channel update rebuilds it too.
 
-**Once the code lives on GitHub:** keep importing the local clone as above and update it with
-`git pull` before `nixos-rebuild`. That works with a private repo without any setup. (Fetching it
-directly with `builtins.fetchGit { url = "git@github.com:…"; ref = "main"; }` also works without
-flakes, but `sudo nixos-rebuild` evaluates as root, so root would need SSH access to the private
-repo.) To download CI's builds instead of building locally, see "Binary cache" in the README.
+**Or straight from GitHub:** `nixos-rebuild` fetches the repository and builds the plugin
+locally, no flakes and no local clone needed:
+
+```nix
+let
+  kwin-fractal = builtins.fetchGit {
+    url = "git@github.com:<you>/<repo>.git";
+    ref = "main";
+    # rev = "…";  # optional: pin a commit; without it, each rebuild fetches the latest main
+  };
+in
+{
+  imports = [ "${kwin-fractal}/nix/module.nix" ];
+  programs.kwin-fractal.enable = true;
+}
+```
+
+`sudo nixos-rebuild` evaluates as root, so for a private repository root needs access to it: an
+SSH key in `/root/.ssh` that GitHub accepts (e.g. a read-only deploy key for the repo). The
+Trellis submodule isn't fetched and isn't needed for the build.
 
 ## 2. Turn it on
 

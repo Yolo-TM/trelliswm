@@ -1,17 +1,11 @@
 # Build and test kwin-fractal on every push (no flakes: plain nix-build against a channel).
 #
-# The plugin must be built against exactly the KWin it runs in, so this uses the same channel as
-# the target system (nixos-26.05). To reuse these builds on the laptop instead of building there,
-# set up a binary cache (see the "Binary cache" note in README.md): with the repository variable
-# CACHIX_CACHE and the secret CACHIX_AUTH_TOKEN set, every build is pushed to that Cachix cache.
+# This only checks that everything builds and passes; systems that install the plugin build it
+# themselves during nixos-rebuild (it must match their own KWin exactly). It uses the same channel
+# as the target system (nixos-26.05).
 name: CI
 
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-  schedule:
-    - cron: "0 4 * * *" # daily: rebuild against the newest channel, like the laptop after an update
+on: push
 
 env:
   CHANNEL: nixos-26.05
@@ -29,17 +23,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - uses: cachix/install-nix-action@v31
-        with:
-          nix_path: nixpkgs=channel:${{ env.CHANNEL }}
-          extra_nix_config: |
-            system-features = nixos-test benchmark big-parallel kvm
-
-      - uses: cachix/cachix-action@v15
-        if: ${{ vars.CACHIX_CACHE != '' }}
-        with:
-          name: ${{ vars.CACHIX_CACHE }}
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Install Nix (official installer)
+        run: |
+          echo 'system-features = nixos-test benchmark big-parallel kvm' > "$RUNNER_TEMP/nix.conf"
+          curl --proto '=https' --tlsv1.2 -sSfL https://nixos.org/nix/install -o "$RUNNER_TEMP/install-nix"
+          sh "$RUNNER_TEMP/install-nix" --daemon --yes --nix-extra-conf-file "$RUNNER_TEMP/nix.conf"
+          echo "/nix/var/nix/profiles/default/bin" >> "$GITHUB_PATH"
+          echo "NIX_PATH=nixpkgs=channel:$CHANNEL" >> "$GITHUB_ENV"
 
       - name: Which nixpkgs
         run: nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version'
