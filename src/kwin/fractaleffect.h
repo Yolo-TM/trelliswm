@@ -147,6 +147,12 @@ private:
 
     QHash<QString, std::shared_ptr<OffscreenQuickScene>> m_overlayScenes;
     QHash<QString, QVariantList> m_overlayModels;
+    /// Overlays (tab strips, icon cards) are drawn right after the topmost tiled window of their
+    /// output, so windows stacked above the layout (launcher, popups, floating windows) cover them.
+    QHash<QString, EffectWindow *> m_overlayAnchor;
+    QSet<QString> m_overlayDrawn;
+    void paintWindowContent(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data);
+    void paintOverlay(const RenderTarget &renderTarget, const RenderViewport &viewport, const QString &output);
 
     bool m_gesturesWithoutModifier = false;
     Qt::KeyboardModifiers m_gestureModifier = Qt::MetaModifier;
