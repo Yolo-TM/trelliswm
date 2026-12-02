@@ -128,6 +128,8 @@ private:
 
     struct Drawn {
         QRectF visual;
+        /// The frame the window was asked to take (what the layout configured).
+        QRectF real;
         quint8 mode = 0;
     };
     QHash<EffectWindow *, Drawn> m_drawn;
