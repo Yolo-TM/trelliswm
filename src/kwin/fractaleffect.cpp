@@ -692,7 +692,7 @@ void FractalEffect::apply()
         if (!w || !w->window()) {
             continue;
         }
-        m_drawn.insert(w, Drawn{toQt(out.visual), out.mode});
+        m_drawn.insert(w, Drawn{toQt(out.visual), toQt(out.real), out.mode});
         const QRectF frame = w->frameGeometry();
         const QRectF visual = toQt(out.visual);
         const bool transformed = !leaveAlone(w) && (out.mode == Scaled || out.mode == Live || out.mode == Floating)
@@ -902,7 +902,11 @@ void FractalEffect::paintWindowContent(const RenderTarget &renderTarget, const R
         qreal sx = visual.width() / frame.width();
         qreal sy = visual.height() / frame.height();
         QPointF at = visual.topLeft();
-        if (it->mode == Scaled) {
+        // A live window whose app refused the size it was given (fixed-size popups, dialogs) is
+        // treated the same way. Small differences are normal: terminals snap to character cells.
+        const bool refused = it->mode == Live
+            && (std::abs(frame.width() - it->real.width()) > 1.5 || std::abs(frame.height() - it->real.height()) > 1.5);
+        if (it->mode == Scaled || refused) {
             // A window too small for its slot keeps its own shape: fitted and centred, not stretched
             // (the app may not take the slot's shape, e.g. fixed-width calculators).
             sx = sy = std::min(sx, sy);
