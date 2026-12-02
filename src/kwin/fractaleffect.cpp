@@ -820,6 +820,14 @@ void FractalEffect::prePaintScreen(ScreenPrePaintData &data, std::chrono::millis
         apply();
     }
     m_lastPresent = presentTime;
+    m_overlayDrawn.clear();
+    m_overlayAnchor.clear();
+    for (EffectWindow *w : effects->stackingOrder()) {
+        const auto it = m_drawn.constFind(w);
+        if (it != m_drawn.constEnd() && !leaveAlone(w) && (it->mode == Live || it->mode == Scaled) && w->screen()) {
+            m_overlayAnchor.insert(w->screen()->name(), w); // higher windows overwrite lower ones
+        }
+    }
     data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
     data.paint = Region::infinite();
     effects->prePaintScreen(data, presentTime);
@@ -831,8 +839,18 @@ void FractalEffect::paintScreen(const RenderTarget &renderTarget, const RenderVi
     if (!screen) {
         return;
     }
-    const auto scene = m_overlayScenes.value(screen->name());
-    if (scene && !m_overlayModels.value(screen->name()).isEmpty()) {
+    // Normally drawn inside paintWindow; this covers outputs with no tiled window to anchor to.
+    paintOverlay(renderTarget, viewport, screen->name());
+}
+
+void FractalEffect::paintOverlay(const RenderTarget &renderTarget, const RenderViewport &viewport, const QString &output)
+{
+    if (m_overlayDrawn.contains(output)) {
+        return;
+    }
+    m_overlayDrawn.insert(output);
+    const auto scene = m_overlayScenes.value(output);
+    if (scene && !m_overlayModels.value(output).isEmpty()) {
         effects->renderOffscreenQuickView(renderTarget, viewport, scene.get());
     }
 }
@@ -859,6 +877,14 @@ void FractalEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPreP
 }
 
 void FractalEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
+{
+    paintWindowContent(renderTarget, viewport, w, mask, deviceRegion, data);
+    if (w->screen() && m_overlayAnchor.value(w->screen()->name()) == w) {
+        paintOverlay(renderTarget, viewport, w->screen()->name());
+    }
+}
+
+void FractalEffect::paintWindowContent(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
 {
     const auto it = m_drawn.constFind(w);
     if (it == m_drawn.constEnd() || leaveAlone(w)) {
